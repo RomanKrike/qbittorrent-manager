@@ -103,7 +103,7 @@ npm run build
 `.github/workflows/auto-release.yml` запускается при изменениях в `main` (кроме чисто README/CHANGELOG/docs-правок) и автоматически:
 
 1. выполняет unit-тесты и валидацию;
-2. увеличивает patch-версию;
+2. увеличивает patch-версию от самой новой версии между `manifest.json` и существующими Git tags, поэтому уже занятый tag автоматически пропускается;
 3. собирает ZIP;
 4. создаёт release commit и Git tag;
 5. отправляет их обратно в `main`;

@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
+import { nextReleaseVersion } from "./release-version.mjs";
 
 const bump = process.argv[2];
 const shouldPush = process.argv.includes("--push");
@@ -16,18 +17,6 @@ function run(command, args) {
   execFileSync(command, args, { stdio: "inherit" });
 }
 
-function nextVersion(current, mode) {
-  if (/^\d+\.\d+\.\d+$/.test(mode)) return mode;
-  const parts = current.split(".").map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) throw new Error(`Некорректная текущая версия: ${current}`);
-  let [major, minor, patch] = parts;
-  if (mode === "patch") patch += 1;
-  else if (mode === "minor") { minor += 1; patch = 0; }
-  else if (mode === "major") { major += 1; minor = 0; patch = 0; }
-  else throw new Error(`Неизвестный тип версии: ${mode}`);
-  return `${major}.${minor}.${patch}`;
-}
-
 const dirty = git("status", "--porcelain");
 if (dirty) {
   console.error("Рабочее дерево Git не чистое. Сначала закоммить или отмени изменения.");
@@ -37,7 +26,8 @@ if (dirty) {
 const manifest = JSON.parse(await readFile("manifest.json", "utf8"));
 const pkg = JSON.parse(await readFile("package.json", "utf8"));
 const lock = JSON.parse(await readFile("package-lock.json", "utf8"));
-const version = nextVersion(manifest.version, bump);
+const tags = git("tag", "--list", "v[0-9]*.[0-9]*.[0-9]*").split(/\r?\n/).filter(Boolean);
+const version = nextReleaseVersion(manifest.version, bump, tags);
 
 manifest.version = version;
 pkg.version = version;
