@@ -10,8 +10,9 @@ Chrome Manifest V3 расширение для добавления magnet/.torr
 - отдельные адреса API и Web UI;
 - поддержка API-шлюза через заголовок `X-QBT-Client-Token`;
 - хранение логина, пароля и токена в `chrome.storage.local`;
-- просмотр активных торрентов, скорости, ETA и прогресса;
-- отдельное pop-out окно менеджера, которое не закрывается при потере фокуса;
+- современный адаптивный интерфейс без внешних artwork-зависимостей: локальные SVG-иконки, status chips, поиск и фильтры;
+- просмотр торрентов, download/upload speeds, ETA, ratio, прогресса, категорий и тегов;
+- отдельное pop-out окно менеджера с desktop layout: sidebar, список торрентов и details panel;
 - pause/resume с совместимостью со старыми и новыми endpoint qBittorrent;
 - optional host permissions: Chrome даёт расширению доступ только к настроенному API-хосту;
 - unit-тесты чистой логики;

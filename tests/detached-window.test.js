@@ -89,8 +89,8 @@ test("detached window: creates one popup window and focuses the same window on r
     assert.deepEqual(createCalls[0], {
       url: "chrome-extension://test-id/popup.html?mode=window",
       type: "popup",
-      width: 500,
-      height: 720,
+      width: 1120,
+      height: 760,
       focused: true
     });
     assert.equal(sessionData.detachedWindowId, 77);

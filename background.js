@@ -37,8 +37,8 @@ const DETACHED_WINDOW_ID_KEY = "detachedWindowId";
 const DETACHED_WINDOW_OPTIONS = Object.freeze({
   url: "popup.html?mode=window",
   type: "popup",
-  width: 500,
-  height: 720,
+  width: 1120,
+  height: 760,
   focused: true
 });
 

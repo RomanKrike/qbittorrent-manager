@@ -7,67 +7,192 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <main>
-    <section id="main-view" class="view">
-      <header class="header">
-        <div>
-          <div class="title">qBittorrent</div>
-          <div id="connection-state" class="subtitle">Подключение…</div>
+  <svg class="svg-sprite" aria-hidden="true">
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M5.6 9a7 7 0 0 1 11.9-2.5L20 9M4 15l2.5 2.5A7 7 0 0 0 18.4 15"/></symbol>
+    <symbol id="icon-detach" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></symbol>
+    <symbol id="icon-web" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="icon-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v5l-4 2v-7Z"/></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v10h14V10M9 20v-6h6v6"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></symbol>
+    <symbol id="icon-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></symbol>
+    <symbol id="icon-error" viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4ZM12 9v5M12 18h.01"/></symbol>
+    <symbol id="icon-movie" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M17 9h4M3 15h4M17 15h4"/></symbol>
+    <symbol id="icon-tv" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m9 3 3 3 3-3M8 16h8"/></symbol>
+    <symbol id="icon-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3Z"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></symbol>
+    <symbol id="icon-ratio" viewBox="0 0 24 24"><path d="M5 4v16M19 4v16M3 8h4M17 8h4M8 8l4 8 4-8"/></symbol>
+    <symbol id="icon-tag" viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9Z"/><circle cx="8" cy="8" r="1"/></symbol>
+    <symbol id="icon-size" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 5V3M16 5V3M8 10h8"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <main class="app-shell">
+    <section id="main-view" class="view main-view">
+      <header class="app-header">
+        <div class="brand-block">
+          <img class="brand-icon" src="icon.png" alt="">
+          <div class="brand-copy">
+            <div class="brand-title">qBittorrent Manager</div>
+            <div id="connection-state" class="connection-state connecting">Подключение…</div>
+          </div>
         </div>
+
         <div class="header-actions">
-          <button id="detach-window" class="icon-button" type="button" title="Открыть в отдельном окне" aria-label="Открыть в отдельном окне">⧉</button>
-          <button id="open-webui" class="icon-button" type="button" title="Открыть Web UI">↗</button>
-          <button id="refresh" class="icon-button" type="button" title="Обновить">↻</button>
-          <button id="open-settings" class="icon-button" type="button" title="Настройки">⚙</button>
+          <button id="refresh" class="icon-button" type="button" title="Обновить" aria-label="Обновить">
+            <svg><use href="#icon-refresh"></use></svg>
+          </button>
+          <button id="open-webui" class="icon-button" type="button" title="Открыть Web UI" aria-label="Открыть Web UI">
+            <svg><use href="#icon-web"></use></svg>
+          </button>
+          <button id="detach-window" class="icon-button" type="button" title="Открыть в отдельном окне" aria-label="Открыть в отдельном окне">
+            <svg><use href="#icon-detach"></use></svg>
+          </button>
+          <button id="open-settings" class="icon-button" type="button" title="Настройки" aria-label="Настройки">
+            <svg><use href="#icon-settings"></use></svg>
+          </button>
         </div>
       </header>
 
-      <div id="summary" class="summary" aria-live="polite"></div>
+      <div class="workspace">
+        <aside id="sidebar" class="sidebar detached-only" aria-label="Навигация">
+          <nav class="sidebar-nav">
+            <button class="nav-button nav-overview" type="button" data-reset-filters>
+              <svg><use href="#icon-home"></use></svg>
+              <span>Обзор</span>
+            </button>
 
-      <div class="toolbar">
-        <label class="filter-label" for="filter">Показывать</label>
-        <select id="filter">
-          <option value="all">Все</option>
-          <option value="downloading">Загрузки</option>
-          <option value="completed">Завершённые</option>
-          <option value="active">Активные</option>
-          <option value="paused">Остановленные</option>
-          <option value="errored">Ошибки</option>
-        </select>
+            <button class="nav-button" type="button" data-filter="all">
+              <svg><use href="#icon-list"></use></svg>
+              <span>Все</span><span class="nav-count filter-count">0</span>
+            </button>
+            <button class="nav-button" type="button" data-filter="downloading">
+              <svg><use href="#icon-download"></use></svg>
+              <span>Загрузка</span><span class="nav-count filter-count">0</span>
+            </button>
+            <button class="nav-button" type="button" data-filter="seeding">
+              <svg><use href="#icon-upload"></use></svg>
+              <span>Раздача</span><span class="nav-count filter-count">0</span>
+            </button>
+            <button class="nav-button" type="button" data-filter="paused">
+              <svg><use href="#icon-pause"></use></svg>
+              <span>Остановлены</span><span class="nav-count filter-count">0</span>
+            </button>
+            <button class="nav-button danger-nav" type="button" data-filter="errors">
+              <svg><use href="#icon-error"></use></svg>
+              <span>Ошибки</span><span class="nav-count filter-count">0</span>
+            </button>
+          </nav>
+
+          <div class="sidebar-section">
+            <div class="sidebar-section-title">Категории</div>
+            <button class="nav-button" type="button" data-category="movie">
+              <svg><use href="#icon-movie"></use></svg>
+              <span>Фильмы</span><span class="nav-count category-count">0</span>
+            </button>
+            <button class="nav-button" type="button" data-category="tv">
+              <svg><use href="#icon-tv"></use></svg>
+              <span>Сериалы</span><span class="nav-count category-count">0</span>
+            </button>
+            <button class="nav-button" type="button" data-category="other">
+              <svg><use href="#icon-folder"></use></svg>
+              <span>Другое</span><span class="nav-count category-count">0</span>
+            </button>
+          </div>
+
+          <button id="open-settings-sidebar" class="nav-button sidebar-settings" type="button">
+            <svg><use href="#icon-settings"></use></svg>
+            <span>Настройки</span>
+          </button>
+        </aside>
+
+        <section class="content-column">
+          <div class="detached-only content-heading">
+            <div>
+              <h1>Торренты</h1>
+              <p id="content-subtitle">Все загрузки</p>
+            </div>
+          </div>
+
+          <div id="summary" class="summary popup-only" aria-live="polite"></div>
+
+          <div class="filter-tabs popup-only" aria-label="Фильтры">
+            <button class="filter-tab active" type="button" data-filter="all">Все <span class="filter-count">0</span></button>
+            <button class="filter-tab" type="button" data-filter="downloading">Загрузка <span class="filter-count">0</span></button>
+            <button class="filter-tab" type="button" data-filter="seeding">Раздача <span class="filter-count">0</span></button>
+            <button class="filter-tab danger-tab" type="button" data-filter="errors">Ошибки <span class="filter-count">0</span></button>
+          </div>
+
+          <div class="search-row">
+            <label class="search-box" for="search">
+              <svg><use href="#icon-search"></use></svg>
+              <input id="search" type="search" placeholder="Поиск торрентов…" autocomplete="off">
+            </label>
+            <button id="clear-filters" class="filter-button" type="button" title="Сбросить фильтры" aria-label="Сбросить фильтры">
+              <svg><use href="#icon-filter"></use></svg>
+            </button>
+          </div>
+
+          <div class="filter-tabs detached-only desktop-filter-tabs" aria-label="Фильтры">
+            <button class="filter-tab active" type="button" data-filter="all">Все <span class="filter-count">0</span></button>
+            <button class="filter-tab" type="button" data-filter="downloading">Загрузка <span class="filter-count">0</span></button>
+            <button class="filter-tab" type="button" data-filter="seeding">Раздача <span class="filter-count">0</span></button>
+            <button class="filter-tab" type="button" data-filter="paused">Остановлены <span class="filter-count">0</span></button>
+            <button class="filter-tab danger-tab" type="button" data-filter="errors">Ошибки <span class="filter-count">0</span></button>
+          </div>
+
+          <div id="torrent-list" class="torrent-list" aria-live="polite">Загрузка…</div>
+        </section>
+
+        <aside id="details-panel" class="details-panel detached-only" aria-label="Информация о торренте">
+          <div id="torrent-details" class="torrent-details"></div>
+        </aside>
       </div>
-
-      <div id="torrent-list" class="torrent-list" aria-live="polite">Загрузка…</div>
     </section>
 
-    <section id="settings-view" class="view hidden">
-      <header class="header">
-        <button id="back-button" class="back-button" type="button">← Назад</button>
-        <div class="title">Настройки</div>
-        <div class="header-spacer"></div>
+    <section id="settings-view" class="view settings-view hidden">
+      <header class="settings-header">
+        <button id="back-button" class="back-button" type="button" aria-label="Назад">
+          <span aria-hidden="true">←</span> Назад
+        </button>
+        <div>
+          <div class="settings-title">Настройки</div>
+          <div class="settings-subtitle">Подключение к qBittorrent</div>
+        </div>
+        <div class="settings-header-spacer"></div>
       </header>
 
       <form id="settings-form" class="settings-form">
-        <label for="base-url">Адрес API qBittorrent</label>
-        <input id="base-url" type="url" placeholder="https://qbt-api.example.com" required autocomplete="url">
-        <div class="hint">Для расширения используем отдельный API-домен. Порт отдельно не нужен.</div>
+        <div class="settings-card">
+          <label for="base-url">Адрес API qBittorrent</label>
+          <input id="base-url" type="url" placeholder="https://qbt-api.example.com" required autocomplete="url">
+          <div class="hint">Для расширения используем отдельный API-домен. Порт отдельно не нужен.</div>
 
-        <label for="web-ui-url">Адрес Web UI</label>
-        <input id="web-ui-url" type="url" placeholder="https://qbittorrent.example.com" required autocomplete="url">
+          <label for="web-ui-url">Адрес Web UI</label>
+          <input id="web-ui-url" type="url" placeholder="https://qbittorrent.example.com" required autocomplete="url">
 
-        <label for="api-token">Токен API-шлюза</label>
-        <input id="api-token" type="password" autocomplete="off" placeholder="X-QBT-Client-Token">
-        <div class="hint">Должен совпадать с токеном в Nginx Proxy Manager. Для прямого локального подключения можно оставить пустым.</div>
+          <label for="api-token">Токен API-шлюза</label>
+          <input id="api-token" type="password" autocomplete="off" placeholder="X-QBT-Client-Token">
+          <div class="hint">Должен совпадать с токеном reverse proxy. Для прямого локального подключения можно оставить пустым.</div>
+        </div>
 
-        <label for="username">Логин</label>
-        <input id="username" type="text" autocomplete="username" required>
+        <div class="settings-card">
+          <label for="username">Логин</label>
+          <input id="username" type="text" autocomplete="username" required>
 
-        <label for="password">Пароль</label>
-        <input id="password" type="password" autocomplete="current-password" required>
+          <label for="password">Пароль</label>
+          <input id="password" type="password" autocomplete="current-password" required>
 
-        <label class="checkbox-row">
-          <input id="auto-tags" type="checkbox">
-          <span>Добавлять теги <code>browser</code>, <code>auto</code> и домен источника</span>
-        </label>
+          <label class="checkbox-row">
+            <input id="auto-tags" type="checkbox">
+            <span>Добавлять теги <code>browser</code>, <code>auto</code> и домен источника</span>
+          </label>
+        </div>
 
         <div id="settings-status" class="settings-status" aria-live="polite"></div>
 
