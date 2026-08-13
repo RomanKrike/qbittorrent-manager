@@ -1,5 +1,6 @@
+import { collectHostPermissionPatterns } from "./lib/core.js";
+
 import {
-  collectHostPermissionPatterns,
   clamp,
   formatBytes,
   formatEta,
