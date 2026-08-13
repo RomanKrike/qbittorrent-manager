@@ -10,11 +10,6 @@
     "scripting",
     "storage"
   ],
-  "host_permissions": [
-    "https://qbt-api.blinpi.ru/*",
-    "https://qbittorrent.blinpi.ru/*",
-    "http://192.168.88.102:8080/*"
-  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -31,5 +26,9 @@
     "16": "icon.png",
     "48": "icon.png",
     "128": "icon.png"
-  }
+  },
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ]
 }

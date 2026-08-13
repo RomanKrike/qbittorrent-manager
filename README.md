@@ -12,14 +12,19 @@ Chrome Manifest V3 расширение для добавления magnet/.torr
 - хранение логина, пароля и токена в `chrome.storage.local`;
 - просмотр активных торрентов, скорости, ETA и прогресса;
 - pause/resume с совместимостью со старыми и новыми endpoint qBittorrent;
+- optional host permissions: Chrome даёт расширению доступ только к настроенному API-хосту;
 - unit-тесты чистой логики;
-- GitHub Actions: CI, сборка ZIP и автоматический GitHub Release по semver-тегу.
+- GitHub Actions: CI, сборка ZIP и полностью автоматические GitHub Releases.
 
-## Рекомендуемая схема подключения
+## Пример схемы подключения
 
-- Web UI: `https://qbittorrent.blinpi.ru`
-- API расширения: `https://qbt-api.blinpi.ru`
-- Nginx Proxy Manager проверяет `X-QBT-Client-Token` и проксирует запросы в qBittorrent.
+Репозиторий не содержит личных доменов, IP-адресов или токенов. В настройках можно использовать собственные адреса, например:
+
+- Web UI: `https://qbittorrent.example.com`
+- API расширения: `https://qbt-api.example.com`
+- либо локальный адрес вида `http://192.0.2.10:8080`
+
+Если используется reverse proxy/API gateway, он может проверять `X-QBT-Client-Token` и проксировать запросы в qBittorrent.
 
 Идентификатор Chrome-расширения на reverse proxy не требуется.
 
@@ -60,6 +65,19 @@ npm run build
 
 Для локальной разработки можно открыть `chrome://extensions`, включить режим разработчика и загрузить корень репозитория через **Load unpacked / Загрузить распакованное расширение**.
 
+## Установка готового GitHub Release
+
+1. Открой GitHub → **Releases**.
+2. Скачай `qbittorrent-manager-vX.Y.Z.zip` из Assets.
+3. Распакуй ZIP в постоянную папку.
+4. Открой `chrome://extensions`.
+5. Включи **Режим разработчика**.
+6. Нажми **Загрузить распакованное расширение** и выбери распакованную папку.
+
+При первом сохранении адреса API Chrome запросит доступ только к указанному хосту.
+
+> Обычный Chrome не устанавливает локальный ZIP напрямую как Web Store-пакет. ZIP из Release — это готовая сборка, которую нужно один раз распаковать и выбрать через «Загрузить распакованное расширение».
+
 ## Команды
 
 | Команда | Назначение |
@@ -67,55 +85,40 @@ npm run build
 | `npm test` | unit-тесты через встроенный `node:test` |
 | `npm run validate` | проверка manifest, версии и обязательных файлов |
 | `npm run check` | validate + unit-тесты |
-| `npm run build` | проверка + сборка installable ZIP |
+| `npm run build` | проверка + сборка release ZIP |
 | `npm run release:patch` | bump patch, тесты, build, commit и tag |
 | `npm run release:minor` | то же для minor |
 | `npm run release:major` | то же для major |
 
-## Git workflow
+## Автоматические релизы
 
-Обычная разработка:
+Главный сценарий теперь полностью автоматический:
 
-```bash
-git checkout -b feature/beautiful-popup
-# изменения
-git add .
-git commit -m "feat: redesign popup"
-git push -u origin feature/beautiful-popup
+```text
+изменения → push/merge в main → tests → patch version bump → build ZIP
+→ release commit → tag vX.Y.Z → GitHub Release → ZIP в Assets
 ```
 
-GitHub Actions на push/PR автоматически запускает валидацию, тесты и сборку. ZIP сохраняется как workflow artifact.
+`.github/workflows/auto-release.yml` запускается при изменениях в `main` (кроме чисто README/CHANGELOG/docs-правок) и автоматически:
 
-## Выпуск новой версии
+1. выполняет unit-тесты и валидацию;
+2. увеличивает patch-версию;
+3. собирает ZIP;
+4. создаёт release commit и Git tag;
+5. отправляет их обратно в `main`;
+6. создаёт GitHub Release;
+7. прикладывает ZIP и SHA-256 checksum.
 
-Перед релизом рабочее дерево должно быть чистым.
+То есть после обычного merge/push кода в `main` вручную создавать tag или Release не нужно.
 
-```bash
-npm run release:patch
-```
+`.github/workflows/release.yml` остаётся резервным сценарием: если semver-tag `vX.Y.Z` создан вручную, он также проверит проект, пересоберёт ZIP и создаст GitHub Release.
 
-Скрипт:
-
-1. увеличит версию одновременно в `manifest.json` и `package.json`;
-2. выполнит `npm run check`;
-3. соберёт ZIP;
-4. создаст release commit;
-5. создаст Git tag `vX.Y.Z`.
-
-После этого:
-
-```bash
-git push origin main --follow-tags
-```
-
-Или одной командой:
-
-```bash
-npm run release:patch -- --push
-```
-
-Push тега `vX.Y.Z` запускает `.github/workflows/release.yml`: версия проверяется, тесты выполняются заново, ZIP пересобирается, а GitHub Release создаётся автоматически с generated release notes и архивом расширения.
+CI для всех веток и pull request находится в `.github/workflows/ci.yml`; сборка сохраняется как временный Actions artifact даже до релиза.
 
 ## Безопасность
 
-Секреты не должны попадать в Git. API-токен и пароль сохраняются только в `chrome.storage.local`. Не добавляй реальные токены, `.pem`, `.env` или приватные ключи в репозиторий.
+Секреты и личная инфраструктура не должны попадать в Git. Репозиторий использует только нейтральные example-адреса. API-токен и пароль сохраняются локально в `chrome.storage.local`.
+
+Manifest не содержит постоянного доступа к конкретным серверам. Через `optional_host_permissions` расширение запрашивает доступ к тому HTTP(S)-хосту, который пользователь явно указал в настройках.
+
+Не добавляй реальные токены, домены приватной инфраструктуры, приватные IP, `.pem`, `.env` или ключи в репозиторий.

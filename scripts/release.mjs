@@ -53,7 +53,7 @@ run(npmCommand, ["run", "build"]);
 
 git("add", "manifest.json", "package.json", "package-lock.json");
 git("commit", "-m", `chore(release): v${version}`);
-git("tag", `v${version}`);
+git("tag", "-a", `v${version}`, "-m", `qBittorrent Manager v${version}`);
 
 console.log(`Созданы commit и tag v${version}.`);
 if (shouldPush) {

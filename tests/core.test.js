@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 
 import {
   buildTags,
+  collectHostPermissionPatterns,
   detectCategory,
   extractTorrentUrl,
   getTorrentActionCandidates,
+  hostPermissionPattern,
   normalizeBaseUrl,
   normalizeError
 } from "../lib/core.js";
@@ -88,6 +90,28 @@ test("extractTorrentUrl: принимает HTTPS torrent URL", () => {
 
 test("extractTorrentUrl: возвращает пустую строку без подходящей ссылки", () => {
   assert.equal(extractTorrentUrl({ selectionText: "просто текст" }), "");
+});
+
+test("hostPermissionPattern: выдаёт origin wildcard без path prefix", () => {
+  assert.equal(
+    hostPermissionPattern("https://qbt.example.com/api/"),
+    "https://qbt.example.com/*"
+  );
+});
+
+test("hostPermissionPattern: пустой адрес не требует разрешения", () => {
+  assert.equal(hostPermissionPattern(""), "");
+});
+
+test("collectHostPermissionPatterns: убирает дубликаты origin", () => {
+  assert.deepEqual(
+    collectHostPermissionPatterns([
+      "https://qbt.example.com/api",
+      "https://qbt.example.com/ui",
+      "http://192.0.2.10:8080"
+    ]),
+    ["https://qbt.example.com/*", "http://192.0.2.10:8080/*"]
+  );
 });
 
 test("getTorrentActionCandidates: pause поддерживает новые и старые qB API", () => {

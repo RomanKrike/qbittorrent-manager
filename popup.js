@@ -1,4 +1,5 @@
 import {
+  collectHostPermissionPatterns,
   clamp,
   formatBytes,
   formatEta,
@@ -52,6 +53,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const response = await sendMessage({ type: "getSettings" });
     currentSettings = response.data;
     populateSettings(currentSettings);
+
+    if (!currentSettings.baseUrl) {
+      elements.connectionState.textContent = "Не настроено";
+      elements.summary.replaceChildren();
+      elements.list.replaceChildren(createState("Укажи адрес qBittorrent в настройках.", "empty-state"));
+      showSettings();
+      return;
+    }
+
+    if (!await hasHostPermissions(currentSettings)) {
+      elements.connectionState.textContent = "Нужно разрешение";
+      elements.summary.replaceChildren();
+      elements.list.replaceChildren(createState("Открой настройки и нажми «Проверить» или «Сохранить», чтобы разрешить доступ к серверу.", "empty-state"));
+      showSettings();
+      setSettingsStatus("Для сохранённого адреса нужно заново разрешить доступ.");
+      return;
+    }
+
     await loadTorrents();
   }
 
@@ -93,9 +112,11 @@ document.addEventListener("DOMContentLoaded", () => {
     setSettingsStatus("Сохранение…");
 
     try {
+      const settings = readSettingsForm();
+      await ensureHostPermissions(settings);
       const response = await sendMessage({
         type: "saveSettings",
-        settings: readSettingsForm()
+        settings
       });
       currentSettings = response.data;
       populateSettings(currentSettings);
@@ -113,9 +134,11 @@ document.addEventListener("DOMContentLoaded", () => {
     setSettingsStatus("Проверка подключения…");
 
     try {
+      const settings = readSettingsForm();
+      await ensureHostPermissions(settings);
       const response = await sendMessage({
         type: "testConnection",
-        settings: readSettingsForm()
+        settings
       });
       setSettingsStatus(`Подключение работает. qBittorrent ${response.data.version}`, "success");
     } catch (error) {
@@ -133,6 +156,26 @@ document.addEventListener("DOMContentLoaded", () => {
   function setSettingsStatus(text, type = "") {
     elements.settingsStatus.textContent = text;
     elements.settingsStatus.className = `settings-status${type ? ` ${type}` : ""}`;
+  }
+
+  async function hasHostPermissions(settings) {
+    const origins = collectHostPermissionPatterns([settings?.baseUrl]);
+    if (!origins.length) return false;
+    return chrome.permissions.contains({ origins });
+  }
+
+  async function ensureHostPermissions(settings) {
+    const origins = collectHostPermissionPatterns([settings?.baseUrl]);
+    if (!origins.length) {
+      throw new Error("Укажи адрес API qBittorrent.");
+    }
+
+    if (await chrome.permissions.contains({ origins })) return;
+
+    const granted = await chrome.permissions.request({ origins });
+    if (!granted) {
+      throw new Error("Chrome не разрешил доступ к указанному адресу qBittorrent.");
+    }
   }
 
   async function loadTorrents() {

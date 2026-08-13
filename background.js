@@ -8,8 +8,8 @@ import {
 } from "./lib/core.js";
 
 const DEFAULT_SETTINGS = Object.freeze({
-  baseUrl: "https://qbt-api.blinpi.ru",
-  webUiUrl: "https://qbittorrent.blinpi.ru",
+  baseUrl: "",
+  webUiUrl: "",
   apiToken: "",
   username: "",
   password: "",
@@ -198,7 +198,8 @@ async function getSettings() {
   return {
     ...DEFAULT_SETTINGS,
     ...settings,
-    baseUrl: normalizeBaseUrl(settings.baseUrl || DEFAULT_SETTINGS.baseUrl)
+    baseUrl: settings.baseUrl ? normalizeBaseUrl(settings.baseUrl) : "",
+    webUiUrl: settings.webUiUrl ? normalizeBaseUrl(settings.webUiUrl) : ""
   };
 }
 
@@ -219,6 +220,10 @@ function invalidateSession() {
 async function login(settings = null, force = false) {
   const currentSettings = settings || await getSettings();
   settings = currentSettings;
+
+  if (!settings.baseUrl) {
+    throw new Error("Укажи адрес API qBittorrent в настройках расширения.");
+  }
 
   if (!settings.username || !settings.password) {
     throw new Error("Укажи логин и пароль qBittorrent в настройках расширения.");

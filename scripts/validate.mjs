@@ -23,6 +23,10 @@ requireField(lock.version === pkg.version && lock.packages?.[""]?.version === pk
 requireField(Boolean(manifest.background?.service_worker), "Не указан background.service_worker.");
 requireField(manifest.background?.type === "module", "background.type должен быть module.");
 requireField(Boolean(manifest.action?.default_popup), "Не указан action.default_popup.");
+requireField(!Array.isArray(manifest.host_permissions) || manifest.host_permissions.length === 0, "Постоянные host_permissions не должны использоваться: используй optional_host_permissions.");
+requireField(Array.isArray(manifest.optional_host_permissions), "В manifest.json отсутствует optional_host_permissions.");
+requireField(manifest.optional_host_permissions?.includes("http://*/*"), "optional_host_permissions должен разрешать настраиваемые HTTP origin.");
+requireField(manifest.optional_host_permissions?.includes("https://*/*"), "optional_host_permissions должен разрешать настраиваемые HTTPS origin.");
 
 const referencedFiles = new Set([
   manifest.background?.service_worker,
