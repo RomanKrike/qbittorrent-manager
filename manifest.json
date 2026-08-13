@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "qBittorrent Manager",
+  "version": "3.1.0",
+  "description": "Добавление magnet/.torrent ссылок и управление загрузками через защищённый qBittorrent Web API",
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "notifications",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://qbt-api.blinpi.ru/*",
+    "https://qbittorrent.blinpi.ru/*",
+    "http://192.168.88.102:8080/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon.png",
+      "48": "icon.png",
+      "128": "icon.png"
+    }
+  },
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  }
+}

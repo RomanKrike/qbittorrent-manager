@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  buildTags,
+  detectCategory,
+  extractTorrentUrl,
+  getTorrentActionCandidates,
+  normalizeBaseUrl,
+  normalizeError
+} from "../lib/core.js";
+
+test("detectCategory: распознаёт SxxExx как сериал", () => {
+  assert.equal(detectCategory("Silo.S03E01.1080p.WEB-DL"), "tv");
+});
+
+test("detectCategory: распознаёт формат 1x09 как сериал", () => {
+  assert.equal(detectCategory("Some Show 1x09 WEBRip"), "tv");
+});
+
+test("detectCategory: распознаёт русское слово сезон", () => {
+  assert.equal(detectCategory("Укрытие сезон 3 серия 1"), "tv");
+});
+
+test("detectCategory: декодирует URL-encoded строку", () => {
+  assert.equal(detectCategory("Silo%20Season%203%20Episode%201"), "tv");
+});
+
+test("detectCategory: год + release marker распознаётся как фильм", () => {
+  assert.equal(detectCategory("Dune.Part.Two.2024.2160p.BluRay.Remux"), "movie");
+});
+
+test("detectCategory: слово фильм распознаётся как movie", () => {
+  assert.equal(detectCategory("Фильм Дюна 2024"), "movie");
+});
+
+test("detectCategory: неизвестный контент уходит в other", () => {
+  assert.equal(detectCategory("Ubuntu Linux ISO"), "other");
+});
+
+test("buildTags: добавляет browser, auto и домен источника", () => {
+  assert.deepEqual(
+    buildTags("https://www.rutracker.org/forum/viewtopic.php?t=123", true),
+    ["browser", "auto", "source-rutracker.org"]
+  );
+});
+
+test("buildTags: при ручной категории не добавляет auto", () => {
+  assert.deepEqual(buildTags("https://example.com/a", false), ["browser", "source-example.com"]);
+});
+
+test("buildTags: не падает на некорректном URL", () => {
+  assert.deepEqual(buildTags("not a url", true), ["browser", "auto"]);
+});
+
+test("normalizeBaseUrl: убирает завершающие слэши", () => {
+  assert.equal(normalizeBaseUrl("https://qbt.example.com///"), "https://qbt.example.com");
+});
+
+test("normalizeBaseUrl: сохраняет path prefix", () => {
+  assert.equal(normalizeBaseUrl("https://example.com/qbt/"), "https://example.com/qbt");
+});
+
+test("normalizeBaseUrl: отклоняет пустое значение", () => {
+  assert.throws(() => normalizeBaseUrl(""), /Не указан адрес/);
+});
+
+test("normalizeBaseUrl: отклоняет неподдерживаемый протокол", () => {
+  assert.throws(() => normalizeBaseUrl("ftp://example.com"), /HTTP и HTTPS/);
+});
+
+test("extractTorrentUrl: берёт magnet из linkUrl", () => {
+  const url = "magnet:?xt=urn:btih:ABC123&dn=test";
+  assert.equal(extractTorrentUrl({ linkUrl: url }), url);
+});
+
+test("extractTorrentUrl: извлекает magnet из выделенного текста", () => {
+  assert.equal(
+    extractTorrentUrl({ selectionText: "скачать magnet:?xt=urn:btih:ABC123&dn=Silo сейчас" }),
+    "magnet:?xt=urn:btih:ABC123&dn=Silo"
+  );
+});
+
+test("extractTorrentUrl: принимает HTTPS torrent URL", () => {
+  const url = "https://tracker.example/file.torrent";
+  assert.equal(extractTorrentUrl({ linkUrl: url }), url);
+});
+
+test("extractTorrentUrl: возвращает пустую строку без подходящей ссылки", () => {
+  assert.equal(extractTorrentUrl({ selectionText: "просто текст" }), "");
+});
+
+test("getTorrentActionCandidates: pause поддерживает новые и старые qB API", () => {
+  assert.deepEqual(getTorrentActionCandidates("pause"), [
+    "/api/v2/torrents/stop",
+    "/api/v2/torrents/pause"
+  ]);
+});
+
+test("getTorrentActionCandidates: resume поддерживает новые и старые qB API", () => {
+  assert.deepEqual(getTorrentActionCandidates("resume"), [
+    "/api/v2/torrents/start",
+    "/api/v2/torrents/resume"
+  ]);
+});
+
+test("getTorrentActionCandidates: неизвестное действие не имеет endpoint", () => {
+  assert.deepEqual(getTorrentActionCandidates("delete"), []);
+});
+
+test("normalizeError: Error преобразуется в message", () => {
+  assert.equal(normalizeError(new Error("boom")), "boom");
+});

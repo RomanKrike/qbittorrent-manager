@@ -1,0 +1,55 @@
+import { access, readFile } from "node:fs/promises";
+import path from "node:path";
+
+const root = process.cwd();
+const readJson = async file => JSON.parse(await readFile(path.join(root, file), "utf8"));
+
+const [manifest, pkg, lock] = await Promise.all([
+  readJson("manifest.json"),
+  readJson("package.json"),
+  readJson("package-lock.json")
+]);
+const errors = [];
+
+const requireField = (condition, message) => {
+  if (!condition) errors.push(message);
+};
+
+requireField(manifest.manifest_version === 3, "manifest_version должен быть 3.");
+requireField(Boolean(manifest.name), "В manifest.json отсутствует name.");
+requireField(Boolean(manifest.version), "В manifest.json отсутствует version.");
+requireField(manifest.version === pkg.version, "Версии manifest.json и package.json должны совпадать.");
+requireField(lock.version === pkg.version && lock.packages?.[""]?.version === pkg.version, "Версия package-lock.json должна совпадать с package.json.");
+requireField(Boolean(manifest.background?.service_worker), "Не указан background.service_worker.");
+requireField(manifest.background?.type === "module", "background.type должен быть module.");
+requireField(Boolean(manifest.action?.default_popup), "Не указан action.default_popup.");
+
+const referencedFiles = new Set([
+  manifest.background?.service_worker,
+  manifest.action?.default_popup,
+  ...Object.values(manifest.icons || {}),
+  ...Object.values(manifest.action?.default_icon || {})
+].filter(Boolean));
+
+for (const file of referencedFiles) {
+  try {
+    await access(path.join(root, file));
+  } catch {
+    errors.push(`Manifest ссылается на отсутствующий файл: ${file}`);
+  }
+}
+
+const popupHtml = await readFile(path.join(root, manifest.action.default_popup), "utf8");
+for (const file of ["popup.css", "popup.js"]) {
+  if (!popupHtml.includes(file)) errors.push(`Popup не подключает ${file}.`);
+}
+if (!/type=["']module["'][^>]*src=["']popup\.js["']|src=["']popup\.js["'][^>]*type=["']module["']/.test(popupHtml)) {
+  errors.push("popup.js должен подключаться как ES module.");
+}
+
+if (errors.length) {
+  console.error("Validation failed:\n- " + errors.join("\n- "));
+  process.exit(1);
+}
+
+console.log(`Validation OK: ${manifest.name} v${manifest.version}`);

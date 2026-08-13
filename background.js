@@ -1,0 +1,445 @@
+import {
+  buildTags,
+  detectCategory,
+  extractTorrentUrl,
+  getTorrentActionCandidates,
+  normalizeBaseUrl,
+  normalizeError
+} from "./lib/core.js";
+
+const DEFAULT_SETTINGS = Object.freeze({
+  baseUrl: "https://qbt-api.blinpi.ru",
+  webUiUrl: "https://qbittorrent.blinpi.ru",
+  apiToken: "",
+  username: "",
+  password: "",
+  autoTags: true
+});
+
+let authenticatedSession = null;
+const SESSION_TTL_MS = 5 * 60 * 1000;
+
+const MENU_ROOT = "qbt_send";
+const MENU_IDS = {
+  auto: "qbt_send_auto",
+  movie: "qbt_send_movie",
+  tv: "qbt_send_tv",
+  other: "qbt_send_other"
+};
+
+const CATEGORY_LABELS = {
+  movie: "Movie",
+  tv: "TV",
+  other: "Other"
+};
+
+chrome.runtime.onInstalled.addListener(async () => {
+  await migrateLegacySettings();
+  await initializeDefaults();
+  await rebuildContextMenus();
+});
+
+chrome.runtime.onStartup.addListener(rebuildContextMenus);
+
+async function initializeDefaults() {
+  const current = await chrome.storage.local.get(DEFAULT_SETTINGS);
+  await chrome.storage.local.set({ ...DEFAULT_SETTINGS, ...current });
+}
+
+async function migrateLegacySettings() {
+  const local = await chrome.storage.local.get(null);
+  if (local.baseUrl || local.host) return;
+
+  const legacy = await chrome.storage.sync.get(["host", "port", "username", "password"]);
+  if (!legacy.host && !legacy.username && !legacy.password) return;
+
+  const port = String(legacy.port || "").trim();
+  const protocol = port === "443" ? "https" : "http";
+  const authority = port && !((protocol === "https" && port === "443") || (protocol === "http" && port === "80"))
+    ? `${legacy.host}:${port}`
+    : legacy.host;
+
+  await chrome.storage.local.set({
+    baseUrl: authority ? `${protocol}://${authority}` : DEFAULT_SETTINGS.baseUrl,
+    webUiUrl: authority ? `${protocol}://${authority}` : DEFAULT_SETTINGS.webUiUrl,
+    apiToken: "",
+    username: legacy.username || "",
+    password: legacy.password || "",
+    autoTags: true
+  });
+}
+
+async function rebuildContextMenus() {
+  await chrome.contextMenus.removeAll();
+
+  chrome.contextMenus.create({
+    id: MENU_ROOT,
+    title: "Отправить в qBittorrent",
+    contexts: ["link", "selection"]
+  });
+
+  chrome.contextMenus.create({
+    id: MENU_IDS.auto,
+    parentId: MENU_ROOT,
+    title: "✨ Определить автоматически",
+    contexts: ["link", "selection"]
+  });
+
+  chrome.contextMenus.create({
+    id: MENU_IDS.movie,
+    parentId: MENU_ROOT,
+    title: "🎬 Movie",
+    contexts: ["link", "selection"]
+  });
+
+  chrome.contextMenus.create({
+    id: MENU_IDS.tv,
+    parentId: MENU_ROOT,
+    title: "📺 TV",
+    contexts: ["link", "selection"]
+  });
+
+  chrome.contextMenus.create({
+    id: MENU_IDS.other,
+    parentId: MENU_ROOT,
+    title: "📦 Other",
+    contexts: ["link", "selection"]
+  });
+}
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (!Object.values(MENU_IDS).includes(String(info.menuItemId))) return;
+
+  try {
+    const torrentUrl = extractTorrentUrl(info);
+    if (!torrentUrl) {
+      throw new Error("Не найдена magnet- или torrent-ссылка.");
+    }
+
+    const pageContext = await collectPageContext(tab?.id, torrentUrl, info.selectionText || "");
+    const requestedCategory = getRequestedCategory(String(info.menuItemId));
+    const category = requestedCategory === "auto"
+      ? detectCategory([torrentUrl, pageContext.title, pageContext.linkText, pageContext.nearbyText, pageContext.description].join("\n"))
+      : requestedCategory;
+
+    const settings = await getSettings();
+    const tags = settings.autoTags
+      ? buildTags(pageContext.pageUrl || tab?.url || "", requestedCategory === "auto")
+      : [];
+
+    await addTorrent(torrentUrl, category, tags);
+    await notify(
+      "Торрент добавлен",
+      `Категория: ${CATEGORY_LABELS[category] || category}${tags.length ? ` · Теги: ${tags.join(", ")}` : ""}`
+    );
+  } catch (error) {
+    console.error("qBittorrent add error:", error);
+    await notify("Не удалось добавить торрент", normalizeError(error));
+  }
+});
+
+function getRequestedCategory(menuItemId) {
+  if (menuItemId === MENU_IDS.movie) return "movie";
+  if (menuItemId === MENU_IDS.tv) return "tv";
+  if (menuItemId === MENU_IDS.other) return "other";
+  return "auto";
+}
+
+async function collectPageContext(tabId, torrentUrl, selectionText) {
+  const fallback = {
+    title: "",
+    description: "",
+    linkText: selectionText || "",
+    nearbyText: "",
+    pageUrl: ""
+  };
+
+  if (!tabId) return fallback;
+
+  try {
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId },
+      args: [torrentUrl, selectionText],
+      func: (targetUrl, selectedText) => {
+        const normalizeUrl = value => {
+          try {
+            return new URL(value, document.baseURI).href;
+          } catch {
+            return value || "";
+          }
+        };
+
+        const normalizedTarget = normalizeUrl(targetUrl);
+        const links = Array.from(document.querySelectorAll("a[href]"));
+        const anchor = links.find(item => normalizeUrl(item.href) === normalizedTarget);
+        const nearby = anchor?.closest("article, li, tr, .torrent, .card, .item, .row, div");
+        const description = document.querySelector('meta[name="description"], meta[property="og:description"]')?.content || "";
+
+        return {
+          title: document.title || "",
+          description: description.slice(0, 1000),
+          linkText: (anchor?.innerText || selectedText || "").trim().slice(0, 500),
+          nearbyText: (nearby?.innerText || "").trim().slice(0, 1500),
+          pageUrl: location.href
+        };
+      }
+    });
+
+    return { ...fallback, ...(result || {}) };
+  } catch (error) {
+    // chrome:// pages and some protected pages cannot be inspected.
+    console.debug("Page context is unavailable:", error);
+    return fallback;
+  }
+}
+
+async function getSettings() {
+  const settings = await chrome.storage.local.get(DEFAULT_SETTINGS);
+  return {
+    ...DEFAULT_SETTINGS,
+    ...settings,
+    baseUrl: normalizeBaseUrl(settings.baseUrl || DEFAULT_SETTINGS.baseUrl)
+  };
+}
+
+function buildHeaders(settings, headers = {}) {
+  const result = new Headers(headers || {});
+  if (settings.apiToken) result.set("X-QBT-Client-Token", settings.apiToken);
+  return result;
+}
+
+function sessionKey(settings) {
+  return [settings.baseUrl, settings.username, settings.password, settings.apiToken].join("\u0000");
+}
+
+function invalidateSession() {
+  authenticatedSession = null;
+}
+
+async function login(settings = null, force = false) {
+  const currentSettings = settings || await getSettings();
+  settings = currentSettings;
+
+  if (!settings.username || !settings.password) {
+    throw new Error("Укажи логин и пароль qBittorrent в настройках расширения.");
+  }
+
+  const key = sessionKey(settings);
+  if (!force && authenticatedSession?.key === key && authenticatedSession.expiresAt > Date.now()) {
+    return;
+  }
+
+  const response = await fetch(`${settings.baseUrl}/api/v2/auth/login`, {
+    method: "POST",
+    headers: buildHeaders(settings, {
+      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
+    }),
+    body: new URLSearchParams({
+      username: settings.username,
+      password: settings.password
+    }).toString(),
+    credentials: "include",
+    cache: "no-store"
+  });
+
+  const text = (await response.text()).trim();
+  if (response.ok && text === "Ok.") {
+    authenticatedSession = { key, expiresAt: Date.now() + SESSION_TTL_MS };
+    return;
+  }
+
+  invalidateSession();
+  if (response.status === 403) {
+    throw new Error("Доступ запрещён: проверь токен API-шлюза. Также IP мог быть временно заблокирован qBittorrent после неудачных входов.");
+  }
+  if (response.status === 401) {
+    throw new Error("Запрос отклонён защитой qBittorrent: проверь Host/Origin/Referer в reverse proxy.");
+  }
+  if (/fails/i.test(text)) {
+    throw new Error("qBittorrent отклонил логин или пароль.");
+  }
+  throw new Error(`Ошибка авторизации qBittorrent: HTTP ${response.status}${text ? ` (${text})` : ""}`);
+}
+
+async function apiRequest(path, options = {}, settings = null) {
+  const currentSettings = settings || await getSettings();
+  await login(currentSettings);
+
+  const response = await fetch(`${currentSettings.baseUrl}${path}`, {
+    ...options,
+    headers: buildHeaders(currentSettings, options.headers),
+    credentials: "include",
+    cache: "no-store"
+  });
+
+  if (!response.ok) {
+    const details = (await response.text()).trim();
+    if (response.status === 401) {
+      invalidateSession();
+      throw new Error("qBittorrent отклонил запрос из-за Host/Origin/Referer или истёкшей сессии.");
+    }
+    if (response.status === 403) {
+      invalidateSession();
+      throw new Error("API-шлюз отклонил токен либо qBittorrent временно заблокировал IP.");
+    }
+    throw new Error(`qBittorrent API: HTTP ${response.status}${details ? ` — ${details}` : ""}`);
+  }
+
+  return response;
+}
+
+async function ensureTags(tags, settings) {
+  if (!tags.length) return;
+
+  const body = new URLSearchParams({ tags: tags.join(",") }).toString();
+  try {
+    await apiRequest("/api/v2/torrents/createTags", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+      body
+    }, settings);
+  } catch (error) {
+    // Some versions return 409 when all tags already exist.
+    if (!/HTTP 409/.test(String(error?.message || error))) throw error;
+  }
+}
+
+async function addTorrent(url, category, tags = []) {
+  if (!/^(magnet:\?|https?:\/\/)/i.test(url)) {
+    throw new Error("Поддерживаются magnet-ссылки и HTTP(S)-ссылки на torrent-файлы.");
+  }
+
+  const settings = await getSettings();
+  await ensureTags(tags, settings);
+
+  const body = new URLSearchParams({
+    urls: url,
+    category,
+    tags: tags.join(",")
+  }).toString();
+
+  const response = await apiRequest("/api/v2/torrents/add", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+    body
+  }, settings);
+
+  const text = (await response.text()).trim();
+  if (text && text !== "Ok.") {
+    throw new Error(`qBittorrent не добавил торрент: ${text}`);
+  }
+}
+
+async function listTorrents(filter = "all") {
+  const query = filter && filter !== "all" ? `?filter=${encodeURIComponent(filter)}` : "";
+  const response = await apiRequest(`/api/v2/torrents/info${query}`);
+  return response.json();
+}
+
+async function torrentAction(action, hashes) {
+  if (!Array.isArray(hashes) || hashes.length === 0) {
+    throw new Error("Не выбран торрент.");
+  }
+
+  const hashList = hashes.join("|");
+  const candidates = getTorrentActionCandidates(action);
+
+  if (!candidates.length) throw new Error("Неизвестное действие.");
+
+  const settings = await getSettings();
+  await login(settings);
+  const body = new URLSearchParams({ hashes: hashList }).toString();
+  let lastError = null;
+
+  for (const path of candidates) {
+    try {
+      const response = await fetch(`${settings.baseUrl}${path}`, {
+        method: "POST",
+        headers: buildHeaders(settings, { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }),
+        body,
+        credentials: "include",
+        cache: "no-store"
+      });
+
+      if (response.ok) return;
+      if (response.status !== 404) {
+        const details = (await response.text()).trim();
+        throw new Error(`HTTP ${response.status}${details ? ` — ${details}` : ""}`);
+      }
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError || new Error("qBittorrent не поддерживает это действие.");
+}
+
+async function testConnection(settingsInput) {
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    ...settingsInput,
+    baseUrl: normalizeBaseUrl(settingsInput.baseUrl)
+  };
+
+  await login(settings, true);
+  const response = await fetch(`${settings.baseUrl}/api/v2/app/version`, {
+    headers: buildHeaders(settings),
+    credentials: "include",
+    cache: "no-store"
+  });
+
+  if (!response.ok) throw new Error(`Не удалось получить версию: HTTP ${response.status}`);
+  return { version: (await response.text()).trim() };
+}
+
+async function saveSettings(settingsInput) {
+  const settings = {
+    baseUrl: normalizeBaseUrl(settingsInput.baseUrl),
+    webUiUrl: normalizeBaseUrl(settingsInput.webUiUrl || settingsInput.baseUrl),
+    apiToken: String(settingsInput.apiToken || "").trim(),
+    username: String(settingsInput.username || "").trim(),
+    password: String(settingsInput.password || ""),
+    autoTags: Boolean(settingsInput.autoTags)
+  };
+
+  invalidateSession();
+  await chrome.storage.local.set(settings);
+  return settings;
+}
+
+async function notify(title, message) {
+  try {
+    await chrome.notifications.create({
+      type: "basic",
+      iconUrl: "icon.png",
+      title,
+      message: String(message || "")
+    });
+  } catch (error) {
+    console.debug("Notification failed:", error);
+  }
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  (async () => {
+    switch (message?.type) {
+      case "getSettings":
+        return { ok: true, data: await getSettings() };
+      case "saveSettings":
+        return { ok: true, data: await saveSettings(message.settings || {}) };
+      case "testConnection":
+        return { ok: true, data: await testConnection(message.settings || {}) };
+      case "listTorrents":
+        return { ok: true, data: await listTorrents(message.filter || "all") };
+      case "torrentAction":
+        await torrentAction(message.action, message.hashes || []);
+        return { ok: true };
+      default:
+        throw new Error("Неизвестная команда расширения.");
+    }
+  })()
+    .then(sendResponse)
+    .catch(error => sendResponse({ ok: false, error: normalizeError(error) }));
+
+  return true;
+});

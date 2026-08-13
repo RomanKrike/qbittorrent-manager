@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>qBittorrent Manager</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <section id="main-view" class="view">
+      <header class="header">
+        <div>
+          <div class="title">qBittorrent</div>
+          <div id="connection-state" class="subtitle">Подключение…</div>
+        </div>
+        <div class="header-actions">
+          <button id="open-webui" class="icon-button" type="button" title="Открыть Web UI">↗</button>
+          <button id="refresh" class="icon-button" type="button" title="Обновить">↻</button>
+          <button id="open-settings" class="icon-button" type="button" title="Настройки">⚙</button>
+        </div>
+      </header>
+
+      <div id="summary" class="summary" aria-live="polite"></div>
+
+      <div class="toolbar">
+        <label class="filter-label" for="filter">Показывать</label>
+        <select id="filter">
+          <option value="all">Все</option>
+          <option value="downloading">Загрузки</option>
+          <option value="completed">Завершённые</option>
+          <option value="active">Активные</option>
+          <option value="paused">Остановленные</option>
+          <option value="errored">Ошибки</option>
+        </select>
+      </div>
+
+      <div id="torrent-list" class="torrent-list" aria-live="polite">Загрузка…</div>
+    </section>
+
+    <section id="settings-view" class="view hidden">
+      <header class="header">
+        <button id="back-button" class="back-button" type="button">← Назад</button>
+        <div class="title">Настройки</div>
+        <div class="header-spacer"></div>
+      </header>
+
+      <form id="settings-form" class="settings-form">
+        <label for="base-url">Адрес API qBittorrent</label>
+        <input id="base-url" type="url" placeholder="https://qbt-api.blinpi.ru" required autocomplete="url">
+        <div class="hint">Для расширения используем отдельный API-домен. Порт отдельно не нужен.</div>
+
+        <label for="web-ui-url">Адрес Web UI</label>
+        <input id="web-ui-url" type="url" placeholder="https://qbittorrent.blinpi.ru" required autocomplete="url">
+
+        <label for="api-token">Токен API-шлюза</label>
+        <input id="api-token" type="password" autocomplete="off" placeholder="X-QBT-Client-Token">
+        <div class="hint">Должен совпадать с токеном в Nginx Proxy Manager. Для прямого локального подключения можно оставить пустым.</div>
+
+        <label for="username">Логин</label>
+        <input id="username" type="text" autocomplete="username" required>
+
+        <label for="password">Пароль</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+
+        <label class="checkbox-row">
+          <input id="auto-tags" type="checkbox">
+          <span>Добавлять теги <code>browser</code>, <code>auto</code> и домен источника</span>
+        </label>
+
+        <div id="settings-status" class="settings-status" aria-live="polite"></div>
+
+        <div class="settings-actions">
+          <button id="test" class="secondary-button" type="button">Проверить</button>
+          <button id="save" class="primary-button" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
