@@ -33,6 +33,15 @@ const CATEGORY_LABELS = {
   other: "Other"
 };
 
+const DETACHED_WINDOW_ID_KEY = "detachedWindowId";
+const DETACHED_WINDOW_OPTIONS = Object.freeze({
+  url: "popup.html?mode=window",
+  type: "popup",
+  width: 500,
+  height: 720,
+  focused: true
+});
+
 chrome.runtime.onInstalled.addListener(async () => {
   await migrateLegacySettings();
   await initializeDefaults();
@@ -40,6 +49,17 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 chrome.runtime.onStartup.addListener(rebuildContextMenus);
+
+chrome.windows.onRemoved.addListener(async windowId => {
+  try {
+    const stored = await chrome.storage.session.get(DETACHED_WINDOW_ID_KEY);
+    if (stored[DETACHED_WINDOW_ID_KEY] === windowId) {
+      await chrome.storage.session.remove(DETACHED_WINDOW_ID_KEY);
+    }
+  } catch (error) {
+    console.debug("Detached window cleanup failed:", error);
+  }
+});
 
 async function initializeDefaults() {
   const current = await chrome.storage.local.get(DEFAULT_SETTINGS);
@@ -379,6 +399,35 @@ async function torrentAction(action, hashes) {
   throw lastError || new Error("qBittorrent не поддерживает это действие.");
 }
 
+async function openDetachedWindow() {
+  const stored = await chrome.storage.session.get(DETACHED_WINDOW_ID_KEY);
+  const existingWindowId = stored[DETACHED_WINDOW_ID_KEY];
+
+  if (Number.isInteger(existingWindowId)) {
+    try {
+      const existingWindow = await chrome.windows.get(existingWindowId);
+      if (existingWindow?.id === existingWindowId) {
+        await chrome.windows.update(existingWindowId, { focused: true });
+        return { windowId: existingWindowId, reused: true };
+      }
+    } catch {
+      await chrome.storage.session.remove(DETACHED_WINDOW_ID_KEY);
+    }
+  }
+
+  const createdWindow = await chrome.windows.create({
+    ...DETACHED_WINDOW_OPTIONS,
+    url: chrome.runtime.getURL(DETACHED_WINDOW_OPTIONS.url)
+  });
+
+  if (!Number.isInteger(createdWindow?.id)) {
+    throw new Error("Chrome не смог открыть отдельное окно расширения.");
+  }
+
+  await chrome.storage.session.set({ [DETACHED_WINDOW_ID_KEY]: createdWindow.id });
+  return { windowId: createdWindow.id, reused: false };
+}
+
 async function testConnection(settingsInput) {
   const settings = {
     ...DEFAULT_SETTINGS,
@@ -439,6 +488,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       case "torrentAction":
         await torrentAction(message.action, message.hashes || []);
         return { ok: true };
+      case "openDetachedWindow":
+        return { ok: true, data: await openDetachedWindow() };
       default:
         throw new Error("Неизвестная команда расширения.");
     }

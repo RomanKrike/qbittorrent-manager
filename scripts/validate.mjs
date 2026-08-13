@@ -51,6 +51,15 @@ if (!/type=["']module["'][^>]*src=["']popup\.js["']|src=["']popup\.js["'][^>]*ty
   errors.push("popup.js должен подключаться как ES module.");
 }
 
+const popupJs = await readFile(path.join(root, "popup.js"), "utf8");
+const popupElementIds = [...popupJs.matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]);
+for (const id of popupElementIds) {
+  const escapedId = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!new RegExp(`id=["']${escapedId}["']`).test(popupHtml)) {
+    errors.push(`popup.js ожидает отсутствующий DOM-элемент #${id}.`);
+  }
+}
+
 if (errors.length) {
   console.error("Validation failed:\n- " + errors.join("\n- "));
   process.exit(1);

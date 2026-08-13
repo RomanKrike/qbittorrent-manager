@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
     connectionState: document.getElementById("connection-state"),
     refresh: document.getElementById("refresh"),
     openSettings: document.getElementById("open-settings"),
+    detachWindow: document.getElementById("detach-window"),
     openWebUi: document.getElementById("open-webui"),
     back: document.getElementById("back-button"),
     filter: document.getElementById("filter"),
@@ -36,6 +37,10 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   let currentSettings = null;
+  const isDetachedWindow = new URLSearchParams(window.location.search).get("mode") === "window";
+
+  document.body.classList.toggle("detached-window", isDetachedWindow);
+  elements.detachWindow.classList.toggle("hidden", isDetachedWindow);
 
   elements.openSettings.addEventListener("click", showSettings);
   elements.back.addEventListener("click", showMain);
@@ -43,12 +48,22 @@ document.addEventListener("DOMContentLoaded", () => {
   elements.filter.addEventListener("change", loadTorrents);
   elements.test.addEventListener("click", testConnection);
   elements.form.addEventListener("submit", saveSettings);
+  elements.detachWindow.addEventListener("click", openDetachedWindow);
   elements.openWebUi.addEventListener("click", async () => {
     const url = currentSettings?.webUiUrl || elements.webUiUrl.value.trim();
     if (url) await chrome.tabs.create({ url });
   });
 
   init().catch(showFatalError);
+
+  async function openDetachedWindow() {
+    try {
+      await sendMessage({ type: "openDetachedWindow" });
+      window.close();
+    } catch (error) {
+      showFatalError(error);
+    }
+  }
 
   async function init() {
     const response = await sendMessage({ type: "getSettings" });

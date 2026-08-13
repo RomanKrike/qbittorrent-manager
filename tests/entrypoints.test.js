@@ -28,6 +28,9 @@ test("background entrypoint: ES module graph loads successfully", async () => {
     },
     contextMenus: {
       onClicked: event
+    },
+    windows: {
+      onRemoved: event
     }
   };
 

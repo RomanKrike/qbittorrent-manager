@@ -27,6 +27,21 @@ body {
   font-size: 13px;
 }
 
+body.detached-window {
+  width: 100%;
+  min-width: 400px;
+  min-height: 100vh;
+  max-height: none;
+}
+
+body.detached-window main {
+  min-height: 100vh;
+}
+
+body.detached-window .torrent-list {
+  max-height: calc(100vh - 170px);
+}
+
 main {
   padding: 12px;
 }

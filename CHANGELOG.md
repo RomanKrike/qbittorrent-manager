@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Добавлено отдельное pop-out окно менеджера с повторным фокусом уже открытого окна.
+- Добавлен integration test для создания, повторного использования и закрытия detached window.
 - Удалены персональные домены и IP-адреса из репозитория и runtime defaults.
 - Добавлены neutral example placeholders для API и Web UI.
 - Host-доступ переведён на `optional_host_permissions` с запросом разрешения только для настроенного API origin.
