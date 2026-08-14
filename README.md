@@ -13,7 +13,7 @@ Chrome Manifest V3 расширение для добавления magnet/.torr
 - современный адаптивный интерфейс без внешних artwork-зависимостей: локальные SVG-иконки, status chips, поиск и фильтры;
 - просмотр торрентов, download/upload speeds, ETA, ratio, прогресса, категорий и тегов;
 - отдельное pop-out окно менеджера с desktop layout: sidebar, список торрентов и details panel;
-- pause/resume с совместимостью со старыми и новыми endpoint qBittorrent;
+- автоматическое определение версии qBittorrent/Web API; для qBittorrent 5.x используются `stop/start`, для 4.x сохраняется fallback на `pause/resume`;
 - optional host permissions: Chrome даёт расширению доступ только к настроенному API-хосту;
 - unit-тесты чистой логики;
 - GitHub Actions: CI, сборка ZIP и полностью автоматические GitHub Releases.
@@ -29,6 +29,19 @@ Chrome Manifest V3 расширение для добавления magnet/.torr
 Если используется reverse proxy/API gateway, он может проверять `X-QBT-Client-Token` и проксировать запросы в qBittorrent.
 
 Идентификатор Chrome-расширения на reverse proxy не требуется.
+
+## Совместимость с qBittorrent
+
+Основная целевая конфигурация проекта: **qBittorrent-nox 5.1.4**, включая Debian 13 backports package `5.1.4-1~bpo13+1`.
+
+При проверке подключения расширение запрашивает:
+
+- `/api/v2/app/version` — версию qBittorrent;
+- `/api/v2/app/webapiVersion` — версию Web API.
+
+Для qBittorrent 5.x действия остановки/продолжения сначала используют `/api/v2/torrents/stop` и `/api/v2/torrents/start`. Для старых серверов 4.x расширение предпочитает legacy `/pause` и `/resume`, сохраняя противоположный endpoint как fallback.
+
+Состояния `stoppedDL`/`stoppedUP` и legacy `pausedDL`/`pausedUP` обрабатываются одинаково в UI, чтобы обновление сервера не ломало фильтры и кнопки управления.
 
 ## Структура
 

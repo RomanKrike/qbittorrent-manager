@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+- Добавлена явная совместимость с qBittorrent-nox 5.1.4 / Debian 13 backports `5.1.4-1~bpo13+1`.
+- Расширение теперь определяет версию qBittorrent и Web API через `app/version` и `app/webapiVersion`.
+- Для qBittorrent 5.x `stop/start` используются как основные endpoints; для 4.x сохранён `pause/resume` с cross-version fallback.
+- Проверка подключения теперь показывает одновременно версию qBittorrent и Web API.
+- Добавлены тесты version parser для upstream и Debian package version, а также endpoint negotiation 4.x/5.x.
 - Исправлен скролл страницы настроек в компактном popup: форма больше не перекрывается нижними кнопками.
 - Activity badge заменён на динамические состояния самой toolbar-иконки: синий пульс при загрузке, зелёное кольцо при раздаче и красное при ошибке.
 - Добавлены отдельные raster action-icons для 16/32/48 px и проверки их наличия перед сборкой.

@@ -211,7 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
         type: "testConnection",
         settings
       });
-      setSettingsStatus(`Подключение работает. qBittorrent ${response.data.version}`, "success");
+      setSettingsStatus(`Подключение работает. qBittorrent ${response.data.version} · Web API ${response.data.webapiVersion}`, "success");
     } catch (error) {
       setSettingsStatus(error.message, "error");
     } finally {

@@ -8,8 +8,10 @@ import {
   extractTorrentUrl,
   getTorrentActionCandidates,
   hostPermissionPattern,
+  isQbittorrent5OrNewer,
   normalizeBaseUrl,
-  normalizeError
+  normalizeError,
+  parseQbittorrentVersion
 } from "../lib/core.js";
 
 test("detectCategory: распознаёт SxxExx как сериал", () => {
@@ -114,6 +116,18 @@ test("collectHostPermissionPatterns: убирает дубликаты origin", 
   );
 });
 
+
+test("parseQbittorrentVersion: понимает upstream и Debian backports версии", () => {
+  assert.deepEqual(parseQbittorrentVersion("v5.1.4"), { major: 5, minor: 1, patch: 4 });
+  assert.deepEqual(parseQbittorrentVersion("5.1.4-1~bpo13+1"), { major: 5, minor: 1, patch: 4 });
+  assert.equal(parseQbittorrentVersion("unknown"), null);
+});
+
+test("isQbittorrent5OrNewer: распознаёт qBittorrent 5.x", () => {
+  assert.equal(isQbittorrent5OrNewer("v5.1.4"), true);
+  assert.equal(isQbittorrent5OrNewer("4.6.7"), false);
+});
+
 test("getTorrentActionCandidates: pause поддерживает новые и старые qB API", () => {
   assert.deepEqual(getTorrentActionCandidates("pause"), [
     "/api/v2/torrents/stop",
@@ -125,6 +139,28 @@ test("getTorrentActionCandidates: resume поддерживает новые и 
   assert.deepEqual(getTorrentActionCandidates("resume"), [
     "/api/v2/torrents/start",
     "/api/v2/torrents/resume"
+  ]);
+});
+
+test("getTorrentActionCandidates: qBittorrent 5.x предпочитает stop/start", () => {
+  assert.deepEqual(getTorrentActionCandidates("pause", "v5.1.4"), [
+    "/api/v2/torrents/stop",
+    "/api/v2/torrents/pause"
+  ]);
+  assert.deepEqual(getTorrentActionCandidates("resume", "5.1.4-1~bpo13+1"), [
+    "/api/v2/torrents/start",
+    "/api/v2/torrents/resume"
+  ]);
+});
+
+test("getTorrentActionCandidates: qBittorrent 4.x предпочитает pause/resume", () => {
+  assert.deepEqual(getTorrentActionCandidates("pause", "v4.6.7"), [
+    "/api/v2/torrents/pause",
+    "/api/v2/torrents/stop"
+  ]);
+  assert.deepEqual(getTorrentActionCandidates("resume", "v4.6.7"), [
+    "/api/v2/torrents/resume",
+    "/api/v2/torrents/start"
   ]);
 });
 

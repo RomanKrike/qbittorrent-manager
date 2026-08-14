@@ -3,6 +3,7 @@ import {
   detectCategory,
   extractTorrentUrl,
   getTorrentActionCandidates,
+  isQbittorrent5OrNewer,
   normalizeBaseUrl,
   normalizeError
 } from "./lib/core.js";
@@ -487,6 +488,43 @@ async function apiRequest(path, options = {}, settings = null) {
   return response;
 }
 
+async function getServerInfo(settings = null, force = false) {
+  const currentSettings = settings || await getSettings();
+  await login(currentSettings, force);
+
+  const key = sessionKey(currentSettings);
+  if (!force && authenticatedSession?.key === key && authenticatedSession.serverInfo) {
+    return authenticatedSession.serverInfo;
+  }
+
+  const requestText = async path => {
+    const response = await fetch(`${currentSettings.baseUrl}${path}`, {
+      headers: buildHeaders(currentSettings),
+      credentials: "include",
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`qBittorrent API: HTTP ${response.status} (${path})`);
+    return (await response.text()).trim();
+  };
+
+  const [version, webapiVersion] = await Promise.all([
+    requestText("/api/v2/app/version"),
+    requestText("/api/v2/app/webapiVersion")
+  ]);
+
+  const serverInfo = {
+    version,
+    webapiVersion,
+    apiGeneration: isQbittorrent5OrNewer(version) ? "5.x" : "legacy"
+  };
+
+  if (authenticatedSession?.key === key) {
+    authenticatedSession.serverInfo = serverInfo;
+  }
+
+  return serverInfo;
+}
+
 async function ensureTags(tags, settings) {
   if (!tags.length) return;
 
@@ -541,11 +579,12 @@ async function torrentAction(action, hashes) {
   }
 
   const hashList = hashes.join("|");
-  const candidates = getTorrentActionCandidates(action);
+  const settings = await getSettings();
+  const serverInfo = await getServerInfo(settings);
+  const candidates = getTorrentActionCandidates(action, serverInfo.version);
 
   if (!candidates.length) throw new Error("Неизвестное действие.");
 
-  const settings = await getSettings();
   await login(settings);
   const body = new URLSearchParams({ hashes: hashList }).toString();
   let lastError = null;
@@ -612,15 +651,12 @@ async function testConnection(settingsInput) {
     baseUrl: normalizeBaseUrl(settingsInput.baseUrl)
   };
 
-  await login(settings, true);
-  const response = await fetch(`${settings.baseUrl}/api/v2/app/version`, {
-    headers: buildHeaders(settings),
-    credentials: "include",
-    cache: "no-store"
-  });
-
-  if (!response.ok) throw new Error(`Не удалось получить версию: HTTP ${response.status}`);
-  return { version: (await response.text()).trim() };
+  const serverInfo = await getServerInfo(settings, true);
+  return {
+    version: serverInfo.version,
+    webapiVersion: serverInfo.webapiVersion,
+    apiGeneration: serverInfo.apiGeneration
+  };
 }
 
 async function saveSettings(settingsInput) {
