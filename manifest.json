@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "qBittorrent Manager",
-  "version": "3.1.0",
+  "version": "3.1.5",
   "description": "Добавление magnet/.torrent ссылок и управление загрузками через защищённый qBittorrent Web API",
   "permissions": [
     "alarms",
