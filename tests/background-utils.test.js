@@ -2,32 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  buildBadgeModel,
+  buildActionIndicatorModel,
   createTorrentSnapshot,
   diffTorrentEvents,
   notificationMessage
 } from "../lib/background-utils.js";
 
-test("background utils: builds badge model for downloading, seeding, and errors", () => {
-  assert.deepEqual(buildBadgeModel([], { enabled: false }), {
-    text: "",
-    backgroundColor: "#000000",
+test("background utils: builds action indicator state for downloading, seeding, and errors", () => {
+  assert.deepEqual(buildActionIndicatorModel([], { enabled: false }), {
+    state: "idle",
     title: "qBittorrent Manager"
   });
 
-  const downloading = buildBadgeModel([{ state: "downloading" }], { pulsePhase: false, enabled: true });
-  assert.equal(downloading.text, "•");
-  assert.equal(downloading.backgroundColor, "#73acff");
+  const downloading = buildActionIndicatorModel([{ state: "downloading" }], { enabled: true });
+  assert.equal(downloading.state, "downloading");
   assert.match(downloading.title, /Загрузка: 1/);
 
-  const seeding = buildBadgeModel([{ state: "uploading" }], { pulsePhase: true, enabled: true });
-  assert.equal(seeding.text, "•");
-  assert.equal(seeding.backgroundColor, "#55c96b");
+  const seeding = buildActionIndicatorModel([{ state: "uploading" }], { enabled: true });
+  assert.equal(seeding.state, "seeding");
   assert.match(seeding.title, /Раздача: 1/);
 
-  const errors = buildBadgeModel([{ state: "error" }, { state: "downloading" }], { pulsePhase: true, enabled: true });
-  assert.equal(errors.text, "!");
-  assert.equal(errors.backgroundColor, "#f05f62");
+  const errors = buildActionIndicatorModel([{ state: "error" }, { state: "downloading" }], { enabled: true });
+  assert.equal(errors.state, "error");
   assert.match(errors.title, /Ошибки: 1/);
 });
 
@@ -45,8 +41,8 @@ test("background utils: detects torrent lifecycle transitions", () => {
     { hash: "d", name: "Movie D", state: "downloading", progress: 0.1 }
   ]);
 
-  assert.deepEqual(events.map(item => item.type), ["started", "completed", "errored"]);
-  assert.deepEqual(events.map(item => item.torrent.hash), ["a", "b", "c"]);
+  assert.deepEqual(events.map(item => item.type), ["started", "completed", "errored", "started"]);
+  assert.deepEqual(events.map(item => item.torrent.hash), ["a", "b", "c", "d"]);
 });
 
 test("background utils: builds notification text for lifecycle events", () => {

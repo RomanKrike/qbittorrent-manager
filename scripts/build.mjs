@@ -7,7 +7,7 @@ const dist = path.join(root, "dist");
 const manifest = JSON.parse(await readFile(path.join(root, "manifest.json"), "utf8"));
 const output = path.join(dist, `qbittorrent-manager-v${manifest.version}.zip`);
 
-const runtimeRoots = ["manifest.json", "background.js", "popup.html", "popup.css", "popup.js", "icon.png", "lib"];
+const runtimeRoots = ["manifest.json", "background.js", "popup.html", "popup.css", "popup.js", "icon.png", "icons", "lib"];
 
 async function collect(entry, base = "") {
   const absolute = path.join(root, entry);

@@ -7,7 +7,7 @@ import {
   normalizeError
 } from "./lib/core.js";
 import {
-  buildBadgeModel,
+  buildActionIndicatorModel,
   createTorrentSnapshot,
   diffTorrentEvents,
   notificationMessage
@@ -55,7 +55,6 @@ const DETACHED_WINDOW_OPTIONS = Object.freeze({
 const HEARTBEAT_ALARM = "qbtHeartbeat";
 const HEARTBEAT_INTERVAL_MINUTES = 0.5;
 const TORRENT_SNAPSHOT_KEY = "torrentSnapshot";
-const BADGE_PULSE_KEY = "badgePulsePhase";
 const MONITOR_READY_KEY = "monitorReady";
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -116,24 +115,94 @@ async function refreshRuntimeIndicators({ emitNotifications = false } = {}) {
   }
 }
 
+let actionPulseTimer = null;
+let actionPulseFrame = 0;
+let actionIndicatorState = "idle";
+
+const ACTION_ICON_PATHS = Object.freeze({
+  idle: {
+    16: "icons/action/idle-16.png",
+    32: "icons/action/idle-32.png",
+    48: "icons/action/idle-48.png"
+  },
+  downloading1: {
+    16: "icons/action/download-1-16.png",
+    32: "icons/action/download-1-32.png",
+    48: "icons/action/download-1-48.png"
+  },
+  downloading2: {
+    16: "icons/action/download-2-16.png",
+    32: "icons/action/download-2-32.png",
+    48: "icons/action/download-2-48.png"
+  },
+  seeding: {
+    16: "icons/action/seeding-16.png",
+    32: "icons/action/seeding-32.png",
+    48: "icons/action/seeding-48.png"
+  },
+  error: {
+    16: "icons/action/error-16.png",
+    32: "icons/action/error-32.png",
+    48: "icons/action/error-48.png"
+  }
+});
+
 async function updateBadge(torrents, settings = null) {
   const currentSettings = settings || await getSettings();
-  const session = await chrome.storage.session.get(BADGE_PULSE_KEY);
-  const pulsePhase = !Boolean(session[BADGE_PULSE_KEY]);
-  await chrome.storage.session.set({ [BADGE_PULSE_KEY]: pulsePhase });
-
-  const model = buildBadgeModel(torrents, {
-    pulsePhase,
+  const model = buildActionIndicatorModel(torrents, {
     enabled: currentSettings.showActionBadge !== false
   });
 
-  await chrome.action.setBadgeText({ text: model.text });
-  await chrome.action.setBadgeBackgroundColor({ color: model.backgroundColor });
+  actionIndicatorState = model.state;
+  await chrome.action.setBadgeText({ text: "" });
   await chrome.action.setTitle({ title: model.title });
+
+  if (model.state === "downloading") {
+    await startDownloadPulse();
+    return;
+  }
+
+  stopDownloadPulse();
+  if (model.state === "error") {
+    await chrome.action.setIcon({ path: ACTION_ICON_PATHS.error });
+  } else if (model.state === "seeding") {
+    await chrome.action.setIcon({ path: ACTION_ICON_PATHS.seeding });
+  } else {
+    await chrome.action.setIcon({ path: ACTION_ICON_PATHS.idle });
+  }
+}
+
+async function startDownloadPulse() {
+  if (actionIndicatorState !== "downloading") return;
+
+  const paintFrame = async () => {
+    if (actionIndicatorState !== "downloading") return;
+    actionPulseFrame = actionPulseFrame ? 0 : 1;
+    const path = actionPulseFrame ? ACTION_ICON_PATHS.downloading2 : ACTION_ICON_PATHS.downloading1;
+    try {
+      await chrome.action.setIcon({ path });
+    } catch (error) {
+      console.debug("Unable to update action pulse icon:", error);
+    }
+  };
+
+  await paintFrame();
+  if (!actionPulseTimer) actionPulseTimer = setInterval(paintFrame, 850);
+}
+
+function stopDownloadPulse() {
+  if (actionPulseTimer) {
+    clearInterval(actionPulseTimer);
+    actionPulseTimer = null;
+  }
+  actionPulseFrame = 0;
 }
 
 async function clearBadge() {
+  actionIndicatorState = "idle";
+  stopDownloadPulse();
   await chrome.action.setBadgeText({ text: "" });
+  await chrome.action.setIcon({ path: ACTION_ICON_PATHS.idle });
   await chrome.action.setTitle({ title: "qBittorrent Manager" });
 }
 

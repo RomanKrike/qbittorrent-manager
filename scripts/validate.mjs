@@ -35,6 +35,25 @@ const referencedFiles = new Set([
   ...Object.values(manifest.action?.default_icon || {})
 ].filter(Boolean));
 
+const runtimeIndicatorIcons = [
+  "icons/action/idle-16.png",
+  "icons/action/idle-32.png",
+  "icons/action/idle-48.png",
+  "icons/action/download-1-16.png",
+  "icons/action/download-1-32.png",
+  "icons/action/download-1-48.png",
+  "icons/action/download-2-16.png",
+  "icons/action/download-2-32.png",
+  "icons/action/download-2-48.png",
+  "icons/action/seeding-16.png",
+  "icons/action/seeding-32.png",
+  "icons/action/seeding-48.png",
+  "icons/action/error-16.png",
+  "icons/action/error-32.png",
+  "icons/action/error-48.png"
+];
+for (const file of runtimeIndicatorIcons) referencedFiles.add(file);
+
 for (const file of referencedFiles) {
   try {
     await access(path.join(root, file));
