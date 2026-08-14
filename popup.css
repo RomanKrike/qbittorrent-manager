@@ -702,57 +702,77 @@ input:focus-visible,
 }
 
 .settings-header {
-  display: grid;
-  grid-template-columns: 82px 1fr 82px;
-  align-items: center;
-  gap: 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 14px;
-  text-align: center;
+}
+
+.settings-heading {
+  min-width: 0;
+}
+
+.settings-kicker {
+  margin-bottom: 5px;
+  color: #9cc5ff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .settings-title {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .settings-subtitle {
-  margin-top: 2px;
+  margin-top: 3px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11px;
+  line-height: 1.4;
 }
 
-.settings-header-spacer {
-  width: 82px;
+.settings-close {
+  width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
 }
 
-.back-button {
-  justify-self: start;
-  padding: 7px 9px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #d7dce4;
-  cursor: pointer;
-}
-
-.back-button:hover {
+.settings-close:hover,
+.settings-close:focus-visible {
+  border-color: var(--border-strong);
   background: var(--panel-hover);
 }
 
 .settings-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .settings-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 9px;
+  padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--panel);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent), var(--panel);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+}
+
+.settings-card-title {
+  margin-bottom: 2px;
+  color: #eef4fb;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .settings-card > label:not(.checkbox-row) {
@@ -766,33 +786,39 @@ input:focus-visible,
 .settings-card input[type="text"],
 .settings-card input[type="password"] {
   width: 100%;
-  height: 38px;
-  padding: 0 10px;
+  height: 40px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   outline: 0;
   background: #11151b;
   color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .settings-card input:focus {
   border-color: var(--accent-border);
+  background: #131922;
 }
 
 .hint {
   color: var(--muted);
   font-size: 10px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .checkbox-row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin-top: 5px;
+  gap: 10px;
+  padding: 8px 0;
   color: var(--muted);
-  font-size: 10.5px;
-  line-height: 1.4;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.checkbox-row + .checkbox-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
 }
 
 .checkbox-row input {
@@ -821,8 +847,12 @@ code {
 
 .settings-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1.15fr;
   gap: 8px;
+  position: sticky;
+  bottom: 0;
+  padding-top: 2px;
+  background: linear-gradient(180deg, rgba(15, 18, 23, 0), rgba(15, 18, 23, 0.9) 24%, rgba(15, 18, 23, 1));
 }
 
 .primary-button,
@@ -831,22 +861,24 @@ code {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 38px;
-  padding: 8px 12px;
-  border-radius: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
   font-weight: 600;
   cursor: pointer;
+  transition: filter 0.15s ease, border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
 }
 
 .primary-button {
   border: 1px solid #4a97ff;
   background: linear-gradient(180deg, #4392ff, #2f79e4);
   color: #fff;
-  box-shadow: 0 8px 20px rgba(47, 121, 228, 0.2);
+  box-shadow: 0 10px 24px rgba(47, 121, 228, 0.22);
 }
 
 .primary-button:hover {
   filter: brightness(1.07);
+  transform: translateY(-1px);
 }
 
 .secondary-button {
@@ -864,6 +896,7 @@ code {
 .secondary-button:disabled {
   cursor: wait;
   opacity: 0.55;
+  transform: none;
 }
 
 /* Detached window */

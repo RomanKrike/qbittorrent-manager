@@ -42,6 +42,10 @@ document.addEventListener("DOMContentLoaded", () => {
     username: document.getElementById("username"),
     password: document.getElementById("password"),
     autoTags: document.getElementById("auto-tags"),
+    showActionBadge: document.getElementById("show-action-badge"),
+    notifyStarted: document.getElementById("notify-started"),
+    notifyCompleted: document.getElementById("notify-completed"),
+    notifyErrored: document.getElementById("notify-errored"),
     test: document.getElementById("test"),
     save: document.getElementById("save"),
     settingsStatus: document.getElementById("settings-status")
@@ -151,6 +155,10 @@ document.addEventListener("DOMContentLoaded", () => {
     elements.username.value = settings.username || "";
     elements.password.value = settings.password || "";
     elements.autoTags.checked = settings.autoTags !== false;
+    elements.showActionBadge.checked = settings.showActionBadge !== false;
+    elements.notifyStarted.checked = settings.notifyStarted !== false;
+    elements.notifyCompleted.checked = settings.notifyCompleted !== false;
+    elements.notifyErrored.checked = settings.notifyErrored !== false;
   }
 
   function readSettingsForm() {
@@ -160,7 +168,11 @@ document.addEventListener("DOMContentLoaded", () => {
       apiToken: elements.apiToken.value.trim(),
       username: elements.username.value.trim(),
       password: elements.password.value,
-      autoTags: elements.autoTags.checked
+      autoTags: elements.autoTags.checked,
+      showActionBadge: elements.showActionBadge.checked,
+      notifyStarted: elements.notifyStarted.checked,
+      notifyCompleted: elements.notifyCompleted.checked,
+      notifyErrored: elements.notifyErrored.checked
     };
   }
 

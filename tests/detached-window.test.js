@@ -43,6 +43,15 @@ test("detached window: creates one popup window and focuses the same window on r
         return `chrome-extension://test-id/${path}`;
       }
     },
+    alarms: {
+      onAlarm: noOpEvent,
+      async create() {}
+    },
+    action: {
+      async setBadgeText() {},
+      async setBadgeBackgroundColor() {},
+      async setTitle() {}
+    },
     contextMenus: {
       onClicked: noOpEvent
     },

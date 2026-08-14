@@ -6,6 +6,12 @@ import {
   normalizeBaseUrl,
   normalizeError
 } from "./lib/core.js";
+import {
+  buildBadgeModel,
+  createTorrentSnapshot,
+  diffTorrentEvents,
+  notificationMessage
+} from "./lib/background-utils.js";
 
 const DEFAULT_SETTINGS = Object.freeze({
   baseUrl: "",
@@ -13,7 +19,11 @@ const DEFAULT_SETTINGS = Object.freeze({
   apiToken: "",
   username: "",
   password: "",
-  autoTags: true
+  autoTags: true,
+  showActionBadge: true,
+  notifyStarted: true,
+  notifyCompleted: true,
+  notifyErrored: true
 });
 
 let authenticatedSession = null;
@@ -42,13 +52,30 @@ const DETACHED_WINDOW_OPTIONS = Object.freeze({
   focused: true
 });
 
+const HEARTBEAT_ALARM = "qbtHeartbeat";
+const HEARTBEAT_INTERVAL_MINUTES = 0.5;
+const TORRENT_SNAPSHOT_KEY = "torrentSnapshot";
+const BADGE_PULSE_KEY = "badgePulsePhase";
+const MONITOR_READY_KEY = "monitorReady";
+
 chrome.runtime.onInstalled.addListener(async () => {
   await migrateLegacySettings();
   await initializeDefaults();
   await rebuildContextMenus();
+  await scheduleHeartbeat();
+  await refreshRuntimeIndicators({ emitNotifications: false });
 });
 
-chrome.runtime.onStartup.addListener(rebuildContextMenus);
+chrome.runtime.onStartup.addListener(async () => {
+  await rebuildContextMenus();
+  await scheduleHeartbeat();
+  await refreshRuntimeIndicators({ emitNotifications: false });
+});
+
+chrome.alarms.onAlarm.addListener(async alarm => {
+  if (alarm?.name !== HEARTBEAT_ALARM) return;
+  await refreshRuntimeIndicators({ emitNotifications: true });
+});
 
 chrome.windows.onRemoved.addListener(async windowId => {
   try {
@@ -60,6 +87,77 @@ chrome.windows.onRemoved.addListener(async windowId => {
     console.debug("Detached window cleanup failed:", error);
   }
 });
+
+
+async function scheduleHeartbeat() {
+  try {
+    await chrome.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: HEARTBEAT_INTERVAL_MINUTES });
+  } catch (error) {
+    console.debug("Unable to create heartbeat alarm:", error);
+  }
+}
+
+async function refreshRuntimeIndicators({ emitNotifications = false } = {}) {
+  let settings;
+  try {
+    settings = await getSettings();
+    if (!settings.baseUrl || !settings.username || !settings.password) {
+      await clearBadge();
+      await chrome.storage.session.remove([TORRENT_SNAPSHOT_KEY, MONITOR_READY_KEY]);
+      return;
+    }
+
+    const torrents = await listTorrents("all");
+    await updateBadge(torrents, settings);
+    await processTorrentNotifications(torrents, settings, emitNotifications);
+  } catch (error) {
+    console.debug("Runtime indicators refresh failed:", error);
+    await clearBadge();
+  }
+}
+
+async function updateBadge(torrents, settings = null) {
+  const currentSettings = settings || await getSettings();
+  const session = await chrome.storage.session.get(BADGE_PULSE_KEY);
+  const pulsePhase = !Boolean(session[BADGE_PULSE_KEY]);
+  await chrome.storage.session.set({ [BADGE_PULSE_KEY]: pulsePhase });
+
+  const model = buildBadgeModel(torrents, {
+    pulsePhase,
+    enabled: currentSettings.showActionBadge !== false
+  });
+
+  await chrome.action.setBadgeText({ text: model.text });
+  await chrome.action.setBadgeBackgroundColor({ color: model.backgroundColor });
+  await chrome.action.setTitle({ title: model.title });
+}
+
+async function clearBadge() {
+  await chrome.action.setBadgeText({ text: "" });
+  await chrome.action.setTitle({ title: "qBittorrent Manager" });
+}
+
+async function processTorrentNotifications(torrents, settings, emitNotifications) {
+  const session = await chrome.storage.session.get([TORRENT_SNAPSHOT_KEY, MONITOR_READY_KEY]);
+  const previousSnapshot = session[TORRENT_SNAPSHOT_KEY] || {};
+  const monitorReady = Boolean(session[MONITOR_READY_KEY]);
+
+  if (emitNotifications && monitorReady) {
+    const events = diffTorrentEvents(previousSnapshot, torrents);
+    for (const event of events) {
+      if (event.type === "started" && settings.notifyStarted === false) continue;
+      if (event.type === "completed" && settings.notifyCompleted === false) continue;
+      if (event.type === "errored" && settings.notifyErrored === false) continue;
+      const { title, message } = notificationMessage(event.type, event.torrent);
+      await notify(title, message);
+    }
+  }
+
+  await chrome.storage.session.set({
+    [TORRENT_SNAPSHOT_KEY]: createTorrentSnapshot(torrents),
+    [MONITOR_READY_KEY]: true
+  });
+}
 
 async function initializeDefaults() {
   const current = await chrome.storage.local.get(DEFAULT_SETTINGS);
@@ -85,7 +183,11 @@ async function migrateLegacySettings() {
     apiToken: "",
     username: legacy.username || "",
     password: legacy.password || "",
-    autoTags: true
+    autoTags: true,
+    showActionBadge: true,
+    notifyStarted: true,
+    notifyCompleted: true,
+    notifyErrored: true
   });
 }
 
@@ -148,10 +250,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       : [];
 
     await addTorrent(torrentUrl, category, tags);
-    await notify(
-      "Торрент добавлен",
-      `Категория: ${CATEGORY_LABELS[category] || category}${tags.length ? ` · Теги: ${tags.join(", ")}` : ""}`
-    );
+    if ((await getSettings()).notifyStarted !== false) {
+      await notify(
+        "Загрузка началась",
+        `${pageContext.title || pageContext.linkText || torrentUrl}${tags.length ? ` · ${tags.join(", ")}` : ""}`
+      );
+    }
+    await refreshRuntimeIndicators({ emitNotifications: false });
   } catch (error) {
     console.error("qBittorrent add error:", error);
     await notify("Не удалось добавить торрент", normalizeError(error));
@@ -386,7 +491,10 @@ async function torrentAction(action, hashes) {
         cache: "no-store"
       });
 
-      if (response.ok) return;
+      if (response.ok) {
+        await refreshRuntimeIndicators({ emitNotifications: false });
+        return;
+      }
       if (response.status !== 404) {
         const details = (await response.text()).trim();
         throw new Error(`HTTP ${response.status}${details ? ` — ${details}` : ""}`);
@@ -453,11 +561,16 @@ async function saveSettings(settingsInput) {
     apiToken: String(settingsInput.apiToken || "").trim(),
     username: String(settingsInput.username || "").trim(),
     password: String(settingsInput.password || ""),
-    autoTags: Boolean(settingsInput.autoTags)
+    autoTags: Boolean(settingsInput.autoTags),
+    showActionBadge: settingsInput.showActionBadge !== false,
+    notifyStarted: settingsInput.notifyStarted !== false,
+    notifyCompleted: settingsInput.notifyCompleted !== false,
+    notifyErrored: settingsInput.notifyErrored !== false
   };
 
   invalidateSession();
   await chrome.storage.local.set(settings);
+  await refreshRuntimeIndicators({ emitNotifications: false });
   return settings;
 }
 

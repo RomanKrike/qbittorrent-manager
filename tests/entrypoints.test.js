@@ -26,6 +26,14 @@ test("background entrypoint: ES module graph loads successfully", async () => {
       onStartup: event,
       onMessage: event
     },
+    alarms: {
+      onAlarm: event
+    },
+    action: {
+      async setBadgeText() {},
+      async setBadgeBackgroundColor() {},
+      async setTitle() {}
+    },
     contextMenus: {
       onClicked: event
     },
